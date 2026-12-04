@@ -49,7 +49,7 @@ export default function DashboardClient() {
   const [loadingInvitados, setLoadingInvitados] = useState(true);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState<'todos' | 'confirmados' | 'pendientes' | 'declinados'>('todos');
-  const [filtroCreador, setFiltroCreador] = useState<string>('todos'); // NUEVO: Filtro por creador
+  const [filtroCreador, setFiltroCreador] = useState<string>('todos'); // Filtro por creador
   const [copiadoId, setCopiadoId] = useState<string | null>(null);
   const [cargandoCSV, setCargandoCSV] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -159,7 +159,7 @@ export default function DashboardClient() {
     try {
       const { data, error } = await supabase
         .from('invitados')
-        .select('*'); // Quitamos el order de SQL para manejarlo con React dinámicamente
+        .select('*');
 
       if (error) throw error;
       setInvitados(data || []);
@@ -190,7 +190,7 @@ export default function DashboardClient() {
         ...c,
         nombre_invitado: c.invitado_id 
           ? mapaInvitados.get(c.invitado_id) || 'Invitado anónimo' 
-          : (c.creado_por || 'Administrador'), // Muestra el correo de la sesión si no hay invitado
+          : (c.creado_por || 'Administrador'),
       }));
 
       setCanciones(cancionesConNombre);
@@ -381,15 +381,25 @@ export default function DashboardClient() {
 
   const getEstado = (inv: Invitado) => (inv.estado || 'pendiente').toLowerCase().trim();
 
-  // Métricas
-  const totalInvitaciones = invitados.length;
-  const totalBoletos = invitados.reduce((acc, curr) => acc + (Number(curr.boletos_asignados) || 0), 0);
+  // Lista de creadores únicos para el select
+  const creadoresUnicos = Array.from(new Set(invitados.map(inv => inv.creado_por || 'Sistema / Inicial')));
 
-  const confirmados = invitados.filter((i) => getEstado(i) === 'confirmado');
-  const declinados = invitados.filter(
+  // Base filtrada por creador para que las tarjetas de métricas se actualicen dinámicamente
+  const invitadosPorCreador = invitados.filter((inv) => {
+    const creador = inv.creado_por || 'Sistema / Inicial';
+    return filtroCreador === 'todos' || creador === filtroCreador;
+  });
+
+  // Métricas (dinámicas según el creador seleccionado)
+  const totalInvitacionesGlobal = invitados.length;
+  const totalInvitaciones = invitadosPorCreador.length;
+  const totalBoletos = invitadosPorCreador.reduce((acc, curr) => acc + (Number(curr.boletos_asignados) || 0), 0);
+
+  const confirmados = invitadosPorCreador.filter((i) => getEstado(i) === 'confirmado');
+  const declinados = invitadosPorCreador.filter(
     (i) => getEstado(i) === 'declinado' || getEstado(i) === 'cancelado' || getEstado(i) === 'rechazado' || getEstado(i) === 'no'
   );
-  const pendientes = invitados.filter((i) => getEstado(i) === 'pendiente');
+  const pendientes = invitadosPorCreador.filter((i) => getEstado(i) === 'pendiente');
 
   const boletosConfirmados = confirmados.reduce((acc, curr) => {
     const aceptados = curr.boletos_aceptados !== null && curr.boletos_aceptados !== undefined
@@ -397,9 +407,6 @@ export default function DashboardClient() {
       : Number(curr.boletos_asignados || 0);
     return acc + aceptados;
   }, 0);
-
-  // Lista de creadores únicos para el select
-  const creadoresUnicos = Array.from(new Set(invitados.map(inv => inv.creado_por || 'Sistema / Inicial')));
 
   // Función para manejar el clic en encabezados (Sorting)
   const cambiarOrden = (columna: 'nombre' | 'boletos' | 'creador' | 'estado') => {
@@ -411,8 +418,8 @@ export default function DashboardClient() {
     }
   };
 
-  // Filtrado y Ordenamiento
-  const invitadosFiltradosYOrdenados = invitados
+  // Filtrado (reutilizando invitadosPorCreador) y Ordenamiento
+  const invitadosFiltradosYOrdenados = invitadosPorCreador
     .filter((inv) => {
       // 1. Filtro de búsqueda
       const coincideNombre = inv.nombre?.toLowerCase().includes(busqueda.toLowerCase());
@@ -423,10 +430,6 @@ export default function DashboardClient() {
       if (filtroEstado === 'confirmados' && est !== 'confirmado') return false;
       if (filtroEstado === 'declinados' && !['declinado', 'cancelado', 'rechazado', 'no'].includes(est)) return false;
       if (filtroEstado === 'pendientes' && est !== 'pendiente') return false;
-
-      // 3. Filtro de creador
-      const creador = inv.creado_por || 'Sistema / Inicial';
-      if (filtroCreador !== 'todos' && creador !== filtroCreador) return false;
 
       return true;
     })
@@ -657,7 +660,7 @@ export default function DashboardClient() {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-               Invitados ({totalInvitaciones})
+               Invitados ({totalInvitacionesGlobal})
             </button>
             <button
               onClick={() => setPestanaActiva('canciones')}
@@ -745,7 +748,7 @@ export default function DashboardClient() {
               </div>
 
               <div className="flex gap-4 w-full md:w-auto items-center flex-wrap">
-                {/* NUEVO: Filtro por Creador */}
+                {/* Filtro por Creador */}
                 <div className="flex items-center gap-2">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Creador:</label>
                   <select
