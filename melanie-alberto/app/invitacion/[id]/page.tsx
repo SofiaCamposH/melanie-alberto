@@ -59,6 +59,8 @@ const i18n = {
     confirmBtn: "Confirmar",
     confirmingBtn: "Confirmando...",
     declineBtn: "No podré asistir",
+    changeRespBtn: "Cambiar mi respuesta",
+    cancelEditBtn: "Cancelar",
     melodiesTitle: "Melodías para la fiesta",
     melodiesDesc: "¿Qué canciones no pueden faltar en la pista? (Máximo 3 canciones por invitación)",
     suggestions: "Tus sugerencias enviadas:",
@@ -121,6 +123,8 @@ const i18n = {
     confirmBtn: "Confirm",
     confirmingBtn: "Confirming...",
     declineBtn: "I won't be able to attend",
+    changeRespBtn: "Change my response",
+    cancelEditBtn: "Cancel",
     melodiesTitle: "Party Playlist",
     melodiesDesc: "What songs are a must on the dance floor? (Max 3 songs per invitation)",
     suggestions: "Your submitted suggestions:",
@@ -168,6 +172,7 @@ export default function InvitacionZelda() {
 
   const [boletosSeleccionados, setBoletosSeleccionados] = useState<number>(1);
   const [guardandoConfirmacion, setGuardandoConfirmacion] = useState(false);
+  const [editandoRespuesta, setEditandoRespuesta] = useState(false);
 
   const [queryMusica, setQueryMusica] = useState('');
   const [resultadosiTunes, setResultadosiTunes] = useState<iTunesTrack[]>([]);
@@ -299,6 +304,7 @@ export default function InvitacionZelda() {
 
     if (!error) {
       alert(`${t.alerts.confirmSuccess} ${boletosSeleccionados} ${boletosSeleccionados === 1 ? t.pass : t.passes}!`);
+      setEditandoRespuesta(false);
       obtenerInvitado();
     } else {
       alert(t.alerts.confirmError);
@@ -309,6 +315,7 @@ export default function InvitacionZelda() {
   const rechazarAsistencia = async () => {
     const seguro = window.confirm(t.alerts.declineSure);
     if (seguro) {
+      setGuardandoConfirmacion(true);
       const { error } = await supabase
         .from('invitados')
         .update({
@@ -319,8 +326,12 @@ export default function InvitacionZelda() {
 
       if (!error) {
         alert(t.alerts.declineSuccess);
+        setEditandoRespuesta(false);
         obtenerInvitado();
+      } else {
+        alert(t.alerts.confirmError);
       }
+      setGuardandoConfirmacion(false);
     }
   };
 
@@ -411,6 +422,8 @@ export default function InvitacionZelda() {
   if (errorInfo) return <div className="min-h-screen flex items-center justify-center text-white bg-black">{t.notFound}</div>;
 
   const totalAsignados = Number(invitado?.boletos_asignados) || 1;
+  const yaRespondio = invitado?.estado === 'confirmado' || invitado?.estado === 'rechazado';
+  const mostrarFormularioRSVP = !yaRespondio || editandoRespuesta;
 
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center overflow-hidden relative">
@@ -666,7 +679,7 @@ export default function InvitacionZelda() {
                 {t.reserved1} <strong className="text-2xl text-[#8C6D46]">{totalAsignados}</strong> {totalAsignados === 1 ? t.pass : t.passes} {t.reserved2}, {invitado?.nombre}.
               </p>
 
-              {invitado?.estado !== 'confirmado' && invitado?.estado !== 'rechazado' && totalAsignados > 1 && (
+              {mostrarFormularioRSVP && totalAsignados > 1 && (
                 <div className="mb-5 flex flex-col items-center">
                   <label className="text-sm font-bold text-[#8C6D46] uppercase tracking-wider mb-2">
                     {t.howMany}
@@ -698,34 +711,68 @@ export default function InvitacionZelda() {
                 </div>
               )}
               
-              <div className="mt-4 flex flex-col sm:flex-row gap-4 justify-center items-center">
-                {invitado?.estado === 'confirmado' ? (
-                  <div className="bg-[#2d5c38] text-[#f4e8c1] p-4 border border-[#c5a059] w-full">
-                    <p className="font-bold italic text-xl drop-shadow-sm text-center">
-                      {t.questAccepted} {invitado.boletos_aceptados || totalAsignados} { (invitado.boletos_aceptados || totalAsignados) === 1 ? t.pass : t.passes}.
-                    </p>
-                  </div>
-                ) : invitado?.estado === 'rechazado' ? (
-                  <div className="bg-[#4A3B2C] text-[#f4e8c1] p-4 border border-[#c5a059] w-full">
-                    <p className="font-bold italic text-xl drop-shadow-sm text-center">{t.missYou}</p>
-                  </div>
+              <div className="mt-4 flex flex-col items-center gap-3">
+                {!mostrarFormularioRSVP && invitado?.estado === 'confirmado' ? (
+                  <>
+                    <div className="bg-[#2d5c38] text-[#f4e8c1] p-4 border border-[#c5a059] w-full">
+                      <p className="font-bold italic text-xl drop-shadow-sm text-center">
+                        {t.questAccepted} {invitado.boletos_aceptados || totalAsignados} { (invitado.boletos_aceptados || totalAsignados) === 1 ? t.pass : t.passes}.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditandoRespuesta(true)}
+                      style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
+                      className="text-sm font-semibold text-[#8C6D46] hover:text-[#1f4027] underline underline-offset-4 transition bg-transparent border-none cursor-pointer mt-1"
+                    >
+                      {t.changeRespBtn}
+                    </button>
+                  </>
+                ) : !mostrarFormularioRSVP && invitado?.estado === 'rechazado' ? (
+                  <>
+                    <div className="bg-[#4A3B2C] text-[#f4e8c1] p-4 border border-[#c5a059] w-full">
+                      <p className="font-bold italic text-xl drop-shadow-sm text-center">{t.missYou}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditandoRespuesta(true)}
+                      style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
+                      className="text-sm font-semibold text-[#8C6D46] hover:text-[#1f4027] underline underline-offset-4 transition bg-transparent border-none cursor-pointer mt-1"
+                    >
+                      {t.changeRespBtn}
+                    </button>
+                  </>
                 ) : (
                   <>
-                    <button
-                      onClick={confirmarAsistencia}
-                      disabled={guardandoConfirmacion}
-                      style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
-                      className="bg-[#2d5c38] text-[#f4e8c1] px-6 py-4 font-bold text-lg uppercase tracking-widest hover:bg-[#1f4027] transition shadow-[4px_4px_0px_0px_rgba(74,59,44,0.8)] border border-[#c5a059] w-full sm:w-auto disabled:opacity-50"
-                    >
-                      {guardandoConfirmacion ? t.confirmingBtn : `${t.confirmBtn} (${boletosSeleccionados} ${boletosSeleccionados === 1 ? t.pass : t.passes})`}
-                    </button>
-                    <button
-                      onClick={rechazarAsistencia}
-                      style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
-                      className="bg-[#8C6D46] text-[#f4e8c1] px-6 py-4 font-bold text-lg uppercase tracking-widest hover:bg-[#6b5233] transition shadow-[4px_4px_0px_0px_rgba(74,59,44,0.8)] border border-[#4A3B2C] w-full sm:w-auto"
-                    >
-                      {t.declineBtn}
-                    </button>
+                    <div className="flex flex-col sm:flex-row gap-4 justify-center items-center w-full">
+                      <button
+                        onClick={confirmarAsistencia}
+                        disabled={guardandoConfirmacion}
+                        style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
+                        className="bg-[#2d5c38] text-[#f4e8c1] px-6 py-4 font-bold text-lg uppercase tracking-widest hover:bg-[#1f4027] transition shadow-[4px_4px_0px_0px_rgba(74,59,44,0.8)] border border-[#c5a059] w-full sm:w-auto disabled:opacity-50"
+                      >
+                        {guardandoConfirmacion ? t.confirmingBtn : `${t.confirmBtn} (${boletosSeleccionados} ${boletosSeleccionados === 1 ? t.pass : t.passes})`}
+                      </button>
+                      <button
+                        onClick={rechazarAsistencia}
+                        disabled={guardandoConfirmacion}
+                        style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
+                        className="bg-[#8C6D46] text-[#f4e8c1] px-6 py-4 font-bold text-lg uppercase tracking-widest hover:bg-[#6b5233] transition shadow-[4px_4px_0px_0px_rgba(74,59,44,0.8)] border border-[#4A3B2C] w-full sm:w-auto disabled:opacity-50"
+                      >
+                        {t.declineBtn}
+                      </button>
+                    </div>
+
+                    {editandoRespuesta && (
+                      <button
+                        type="button"
+                        onClick={() => setEditandoRespuesta(false)}
+                        style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
+                        className="text-sm font-semibold text-[#8C6D46] hover:text-[#4A3B2C] underline underline-offset-4 transition bg-transparent border-none cursor-pointer mt-1"
+                      >
+                        {t.cancelEditBtn}
+                      </button>
+                    )}
                   </>
                 )}
               </div>
